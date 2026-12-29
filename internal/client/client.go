@@ -794,14 +794,13 @@ type v2DirectChild struct {
 	Type          string `json:"type"`
 	Title         string `json:"title"`
 	Status        string `json:"status"`
-	ChildPosition *int   `json:"childPosition"`
+	ChildPosition *int64 `json:"childPosition"`
 }
 
 func (c *ConfluenceClient) listDirectChildrenV2(id, wantType string) ([]ChildNode, error) {
 	items, err := listV2[v2DirectChild](c, "/wiki/api/v2/pages/"+id+"/direct-children", nil)
 	if err != nil {
-		var apiErr *APIError
-		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
+		if notFound(err) {
 			items, err = listV2[v2DirectChild](c, "/wiki/api/v2/folders/"+id+"/direct-children", nil)
 		}
 		if err != nil {
