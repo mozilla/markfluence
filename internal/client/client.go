@@ -789,10 +789,47 @@ type ChildNode struct {
 	Links Links `json:"_links"`
 }
 
+type v2DirectChild struct {
+	ID            string `json:"id"`
+	Type          string `json:"type"`
+	Title         string `json:"title"`
+	Status        string `json:"status"`
+	ChildPosition *int   `json:"childPosition"`
+}
+
+func (c *ConfluenceClient) listDirectChildrenV2(id, wantType string) ([]ChildNode, error) {
+	items, err := listV2[v2DirectChild](c, "/wiki/api/v2/pages/"+id+"/direct-children", nil)
+	if err != nil {
+		var apiErr *APIError
+		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
+			items, err = listV2[v2DirectChild](c, "/wiki/api/v2/folders/"+id+"/direct-children", nil)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var out []ChildNode
+	for _, it := range items {
+		if wantType != "" && it.Type != wantType {
+			continue
+		}
+		var node ChildNode
+		node.ID = it.ID
+		node.Type = it.Type
+		node.Title = it.Title
+		node.Status = it.Status
+		if it.ChildPosition != nil {
+			node.Extensions.Position = *it.ChildPosition
+		}
+		out = append(out, node)
+	}
+	return out, nil
+}
+
 // ListChildPages lists the pages directly under pageID, which may name a page or
 // a folder.
 func (c *ConfluenceClient) ListChildPages(id string) ([]ChildNode, error) {
-	return listV1[ChildNode](c, "/wiki/rest/api/content/"+id+"/child/page", nil)
+	return c.listDirectChildrenV2(id, "page")
 }
 
 // ListChildFolders lists the folders directly under id.
@@ -801,7 +838,7 @@ func (c *ConfluenceClient) ListChildPages(id string) ([]ChildNode, error) {
 // the only pages in a subtree. Listing pages without also descending folders can
 // report an empty result for a subtree that has pages in it.
 func (c *ConfluenceClient) ListChildFolders(id string) ([]ChildNode, error) {
-	return listV1[ChildNode](c, "/wiki/rest/api/content/"+id+"/child/folder", nil)
+	return c.listDirectChildrenV2(id, "folder")
 }
 
 // ListSpaceRootPages lists the pages at the root of a space, named by key.
@@ -1071,11 +1108,41 @@ func listV1[T any](c *ConfluenceClient, path string, params url.Values) ([]T, er
 	}
 }
 
-// ListAttachments lists all of a page's attachments, with the comment, version,
-// and extensions expanded.
+type v2Attachment struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Comment string `json:"comment"`
+	Version struct {
+		Number    int    `json:"number"`
+		CreatedAt string `json:"createdAt"`
+	} `json:"version"`
+	MediaType string `json:"mediaType"`
+	FileSize  int64  `json:"fileSize"`
+	Links     struct {
+		Download string `json:"download"`
+	} `json:"_links"`
+}
+
+// ListAttachments lists all of a page's attachments via the v2 API.
 func (c *ConfluenceClient) ListAttachments(pageID string) ([]Attachment, error) {
-	return listV1[Attachment](c, "/wiki/rest/api/content/"+pageID+"/child/attachment",
-		url.Values{"expand": {"metadata.comment,version,extensions"}})
+	items, err := listV2[v2Attachment](c, "/wiki/api/v2/pages/"+pageID+"/attachments", nil)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Attachment, 0, len(items))
+	for _, it := range items {
+		var a Attachment
+		a.ID = it.ID
+		a.Title = it.Title
+		a.Metadata.Comment = it.Comment
+		a.Version.Number = it.Version.Number
+		a.Version.When = it.Version.CreatedAt
+		a.Extensions.MediaType = it.MediaType
+		a.Extensions.FileSize = it.FileSize
+		a.Links.Download = it.Links.Download
+		out = append(out, a)
+	}
+	return out, nil
 }
 
 // DownloadAttachment fetches an attachment's bytes and writes them to w.
