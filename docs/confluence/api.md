@@ -376,6 +376,8 @@ below.
 | `ListContentProperties` | v2 | `GET /pages/{id}/properties` | `read:page:confluence` |
 | `SetContentProperty` (create) | v2 | `POST /pages/{id}/properties` | `read:page:confluence`, `write:page:confluence` |
 | `SetContentProperty` (update) | v2 | `PUT /pages/{id}/properties/{propId}` | `read:page:confluence`, `write:page:confluence` |
+| `ListChildPages`, `ListChildFolders` | v2 | `GET /pages/{id}/direct-children`, `GET /folders/{id}/direct-children` | `read:hierarchical-content:confluence` |
+| `ListAttachments` | v2 | `GET /pages/{id}/attachments` | `read:attachment:confluence` |
 | `GetUser`, `UserInfo` | v1 | `GET /user` | `read:confluence-user` |
 | `CurrentUser` | v1 | `GET /user/current` | `read:confluence-user` |
 | `GetSpace`, `WalkSpaceOperations` | v1 | `GET /space`, `GET /space/{key}` | **undocumented for GET, see below** |
